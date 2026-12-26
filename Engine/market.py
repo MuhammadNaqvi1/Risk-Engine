@@ -1,7 +1,9 @@
+import os
+
 import pandas as pd
 import psycopg
 
-DATABASE = "dbname=riskengine"
+DATABASE = os.environ.get("DATABASE_URL", "dbname=riskengine")
 
 
 def query(conn, sql):

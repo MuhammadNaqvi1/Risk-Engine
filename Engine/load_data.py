@@ -1,7 +1,7 @@
 import pandas as pd
 import psycopg
 
-DATABASE = "dbname=riskengine"
+from market import DATABASE
 
 
 def load_securities(cur, stock_prices, bonds):
