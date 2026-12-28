@@ -1,5 +1,6 @@
 import io
 import re
+from datetime import date
 
 import pandas as pd
 import requests
@@ -35,6 +36,7 @@ def download_year(year):
 
 def download_years(start, end):
     frames = [download_year(y) for y in range(start, end + 1)]
+    frames = [f for f in frames if len(f) > 0]
     return pd.concat(frames).sort_index().sort_index(axis=1)
 
 
@@ -48,7 +50,7 @@ def yield_at(yields, date, years):
 
 
 if __name__ == "__main__":
-    yields = download_years(2024, 2026)
+    yields = download_years(2024, date.today().year)
     yields.to_csv("treasury_yields.csv")
     latest = yields.index[-1]
     print("Days downloaded:", len(yields))

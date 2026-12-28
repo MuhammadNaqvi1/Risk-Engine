@@ -1,18 +1,19 @@
 import pandas as pd
 import psycopg
 
+from cache import clear_snapshot
 from market import DATABASE
 
 
 def load_securities(cur, stock_prices, bonds):
     for ticker in stock_prices.columns:
         cur.execute(
-            "INSERT INTO securities (ticker, asset_type) VALUES (%s, 'stock')",
+            "INSERT INTO securities (ticker, asset_type) VALUES (%s, 'stock') ON CONFLICT (ticker) DO NOTHING",
             (ticker,),
         )
     for _, bond in bonds.iterrows():
         cur.execute(
-            "INSERT INTO securities (ticker, asset_type, coupon, maturity) VALUES (%s, 'bond', %s, %s)",
+            "INSERT INTO securities (ticker, asset_type, coupon, maturity) VALUES (%s, 'bond', %s, %s) ON CONFLICT (ticker) DO NOTHING",
             (bond["name"], float(bond["coupon"]), bond["maturity"]),
         )
     cur.execute("SELECT ticker, id FROM securities")
@@ -27,7 +28,8 @@ def load_stock_prices(cur, stock_prices, ids):
         for r in long.itertuples(index=False)
     ]
     cur.executemany(
-        "INSERT INTO prices (security_id, price_date, close) VALUES (%s, %s, %s)",
+        "INSERT INTO prices (security_id, price_date, close) VALUES (%s, %s, %s) "
+        "ON CONFLICT (security_id, price_date) DO UPDATE SET close = EXCLUDED.close",
         rows,
     )
     return len(rows)
@@ -36,7 +38,8 @@ def load_stock_prices(cur, stock_prices, ids):
 def load_bond_prices(cur, bonds, ids, on_date):
     rows = [(ids[b["name"]], on_date, float(b["price"])) for _, b in bonds.iterrows()]
     cur.executemany(
-        "INSERT INTO prices (security_id, price_date, close) VALUES (%s, %s, %s)",
+        "INSERT INTO prices (security_id, price_date, close) VALUES (%s, %s, %s) "
+        "ON CONFLICT (security_id, price_date) DO UPDATE SET close = EXCLUDED.close",
         rows,
     )
     return len(rows)
@@ -50,7 +53,8 @@ def load_yields(cur, yields):
         for r in long.itertuples(index=False)
     ]
     cur.executemany(
-        "INSERT INTO yield_curves (curve_date, tenor_years, yield) VALUES (%s, %s, %s)",
+        "INSERT INTO yield_curves (curve_date, tenor_years, yield) VALUES (%s, %s, %s) "
+        "ON CONFLICT (curve_date, tenor_years) DO UPDATE SET yield = EXCLUDED.yield",
         rows,
     )
     return len(rows)
@@ -70,6 +74,7 @@ if __name__ == "__main__":
             n_stock = load_stock_prices(cur, stock_prices, ids)
             n_bond = load_bond_prices(cur, bonds, ids, yields.index[-1].date())
             n_yield = load_yields(cur, yields)
+    clear_snapshot()
 
     print("Securities loaded:", len(ids))
     print("Stock price rows:", n_stock)
